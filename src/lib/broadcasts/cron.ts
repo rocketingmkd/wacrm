@@ -142,8 +142,23 @@ async function processOneBroadcast(
   // unlike the dashboard's typed client — fetch contacts separately
   // instead of fighting that inference.
   const contactIds = [...new Set(recipients.map((r) => r.contact_id as string))];
-  const { data: contactRows } = await db.from('contacts').select('*').in('id', contactIds);
-  const contactsById = new Map((contactRows ?? []).map((c) => [c.id, c as Contact]));
+  // Chunked: `.in()` goes in the GET URL, and ~1500 UUIDs overflow it
+  // (request fails, every recipient was then marked "No phone number").
+  const contactsById = new Map<string, Contact>();
+  const CONTACT_CHUNK = 100;
+  for (let i = 0; i < contactIds.length; i += CONTACT_CHUNK) {
+    const { data: contactRows, error: contactsErr } = await db
+      .from('contacts')
+      .select('*')
+      .in('id', contactIds.slice(i, i + CONTACT_CHUNK));
+    if (contactsErr) {
+      // Do not mark anyone as failed: put it back to 'scheduled' to retry.
+      console.error('[broadcasts-cron] contacts lookup failed:', contactsErr.message);
+      await db.from('broadcasts').update({ status: 'scheduled' }).eq('id', row.id);
+      return { sent: 0, failed: 0 };
+    }
+    for (const c of contactRows ?? []) contactsById.set(c.id as string, c as Contact);
+  }
 
   const customValueIndex = await fetchCustomValueIndex(db, contactIds);
   const variables = (row.template_variables ?? {}) as Record<string, VariableMapping>;
