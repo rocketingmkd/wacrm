@@ -230,6 +230,19 @@ async function processOneBroadcast(
     }
   }
 
+  // PostgREST returns at most 1000 rows per request, so a big broadcast
+  // is drained over several ticks: if anything is still pending, hand
+  // it back to 'scheduled' instead of closing it as 'sent'.
+  const { count: stillPending } = await db
+    .from('broadcast_recipients')
+    .select('id', { count: 'exact', head: true })
+    .eq('broadcast_id', row.id)
+    .eq('status', 'pending');
+  if ((stillPending ?? 0) > 0) {
+    await db.from('broadcasts').update({ status: 'scheduled' }).eq('id', row.id);
+    return { sent, failed };
+  }
+
   const finalStatus = failed === recipients.length ? 'failed' : 'sent';
   await db.from('broadcasts').update({ status: finalStatus }).eq('id', row.id);
 
