@@ -54,9 +54,16 @@ export interface AgentTool {
   name: string
   label: string
   risk: ToolRisk
+  /** Shown to the admin who turns the tool on. */
+  summary: string
+  /** Why the account can't use it yet (when `spec` returns null). */
+  missing?: string
   /** What to offer the model, or null when the account has nothing for it. */
   spec(options: ToolOptions): ToolSpec | null
   run(ctx: ToolContext, input: Record<string, unknown>): Promise<ToolOutcome>
+  /** The test screen's version of `run`: same input rules, no contact,
+   *  nothing read or written about one. */
+  simulate(input: Record<string, unknown>, options: ToolOptions): ToolOutcome
 }
 
 const BUILT_IN_FIELDS: Record<string, 'name' | 'email' | 'company'> = {
@@ -166,10 +173,54 @@ async function openDealId(ctx: ToolContext, pipelineId: string): Promise<string 
   return found[0]?.id ?? null
 }
 
+// Input rules, one place for the real run and the test screen.
+
+type Refused = { refused: ToolOutcome }
+
+function resolveTag(input: Record<string, unknown>, tags: Named[]): Refused | { tag: Named } {
+  const tag = byName(tags, input.etiqueta)
+  return tag ? { tag } : { refused: denied('Essa etiqueta não existe.') }
+}
+
+function resolveField(
+  input: Record<string, unknown>,
+  customFields: Named[],
+): Refused | { field: string; value: string } {
+  const value = text(input.valor)
+  if (!value) return { refused: denied('O valor está vazio.') }
+  if (value.length > MAX_VALUE_LENGTH) return { refused: denied('O valor é longo demais.') }
+
+  const builtIn = BUILT_IN_FIELDS[text(input.campo).toLowerCase()]
+  if (builtIn === 'email' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) {
+    return { refused: denied('E-mail inválido.') }
+  }
+  if (builtIn) return { field: builtIn, value }
+  const custom = byName(customFields, input.campo)
+  return custom
+    ? { field: `custom:${custom.id}`, value }
+    : { refused: denied('Esse campo não existe.') }
+}
+
+function resolveStage(
+  input: Record<string, unknown>,
+  pipelines: Pipeline[],
+  defaultToFirst: boolean,
+): Refused | { pipeline: Pipeline; stage: Named } {
+  const pipeline = byName(pipelines, input.funil)
+  if (!pipeline) return { refused: denied('Esse funil não existe ou não pode ser usado.') }
+  const stage =
+    defaultToFirst && !text(input.etapa) ? pipeline.stages[0] : byName(pipeline.stages, input.etapa)
+  return stage
+    ? { pipeline, stage }
+    : { refused: denied('Essa etapa não existe ou não pode ser usada.') }
+}
+
 const viewContact: AgentTool = {
   name: 'ver_contato',
   label: 'Ver contato',
   risk: 'seguro',
+  summary: 'Consulta nome, e-mail, empresa, etiquetas, campos e negócios em aberto do contato.',
+  simulate: () => ok('Cliente de teste: sem etiquetas, campos ou negócios em aberto.'),
   spec: () => ({
     name: 'ver_contato',
     description:
@@ -225,6 +276,12 @@ const addTag: AgentTool = {
   name: 'adicionar_etiqueta',
   label: 'Adicionar etiqueta',
   risk: 'atencao',
+  summary: 'Marca o contato com uma etiqueta que já existe.',
+  missing: 'Crie ao menos uma etiqueta para usar.',
+  simulate(input, { tags }) {
+    const found = resolveTag(input, tags)
+    return 'refused' in found ? found.refused : ok(`Etiqueta "${found.tag.name}" adicionada.`)
+  },
   spec: ({ tags }) =>
     tags.length === 0
       ? null
@@ -237,9 +294,9 @@ const addTag: AgentTool = {
           ),
         },
   async run(ctx, input) {
-    const { tags } = await loadToolOptions(ctx.db, ctx.accountId)
-    const tag = byName(tags, input.etiqueta)
-    if (!tag) return denied('Essa etiqueta não existe.')
+    const found = resolveTag(input, (await loadToolOptions(ctx.db, ctx.accountId)).tags)
+    if ('refused' in found) return found.refused
+    const { tag } = found
 
     // Lazy: the tag writer pulls in the automations engine, which imports
     // the auto-reply path that loads this module.
@@ -258,6 +315,11 @@ const updateField: AgentTool = {
   name: 'atualizar_campo',
   label: 'Atualizar campo do contato',
   risk: 'atencao',
+  summary: 'Grava nome, e-mail, empresa ou campo personalizado que o cliente informar.',
+  simulate(input, { customFields }) {
+    const found = resolveField(input, customFields)
+    return 'refused' in found ? found.refused : ok('Campo atualizado.')
+  },
   spec: ({ customFields }) => ({
     name: 'atualizar_campo',
     description:
@@ -274,20 +336,14 @@ const updateField: AgentTool = {
     ),
   }),
   async run(ctx, input) {
-    const value = text(input.valor)
-    if (!value) return denied('O valor está vazio.')
-    if (value.length > MAX_VALUE_LENGTH) return denied('O valor é longo demais.')
-
-    let field: string | undefined = BUILT_IN_FIELDS[text(input.campo).toLowerCase()]
-    if (field === 'email' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) {
-      return denied('E-mail inválido.')
-    }
-    if (!field) {
-      const { customFields } = await loadToolOptions(ctx.db, ctx.accountId)
-      const custom = byName(customFields, input.campo)
-      if (!custom) return denied('Esse campo não existe.')
-      field = `custom:${custom.id}`
-    }
+    // Custom fields are only read when the name isn't a built-in one.
+    const builtIn = BUILT_IN_FIELDS[text(input.campo).toLowerCase()]
+    const found = resolveField(
+      input,
+      builtIn ? [] : (await loadToolOptions(ctx.db, ctx.accountId)).customFields,
+    )
+    if ('refused' in found) return found.refused
+    const { field, value } = found
 
     const result = await writeContactField(ctx.db, {
       accountId: ctx.accountId,
@@ -304,6 +360,14 @@ const createDeal: AgentTool = {
   name: 'criar_negocio',
   label: 'Criar negócio',
   risk: 'atencao',
+  summary: 'Abre um negócio no funil, com valor zero. Não duplica negócio em aberto.',
+  missing: 'Nenhum funil disponível para a IA.',
+  simulate(input, { pipelines }) {
+    const found = resolveStage(input, pipelines, true)
+    return 'refused' in found
+      ? found.refused
+      : ok(`Negócio criado em ${found.pipeline.name}, etapa ${found.stage.name}.`)
+  },
   spec: ({ pipelines }) =>
     pipelines.length === 0
       ? null
@@ -320,11 +384,9 @@ const createDeal: AgentTool = {
           ),
         },
   async run(ctx, input) {
-    const { pipelines } = await loadToolOptions(ctx.db, ctx.accountId)
-    const pipeline = byName(pipelines, input.funil)
-    if (!pipeline) return denied('Esse funil não existe ou não pode ser usado.')
-    const stage = text(input.etapa) ? byName(pipeline.stages, input.etapa) : pipeline.stages[0]
-    if (!stage) return denied('Essa etapa não existe ou não pode ser usada.')
+    const found = resolveStage(input, (await loadToolOptions(ctx.db, ctx.accountId)).pipelines, true)
+    if ('refused' in found) return found.refused
+    const { pipeline, stage } = found
     if (await openDealId(ctx, pipeline.id)) {
       return denied('O contato já tem um negócio em aberto nesse funil.')
     }
@@ -359,6 +421,12 @@ const moveDeal: AgentTool = {
   name: 'mover_negocio',
   label: 'Mover negócio',
   risk: 'atencao',
+  summary: 'Muda a etapa do negócio em aberto do contato.',
+  missing: 'Nenhum funil disponível para a IA.',
+  simulate(input, { pipelines }) {
+    const found = resolveStage(input, pipelines, false)
+    return 'refused' in found ? found.refused : ok(`Negócio movido para ${found.stage.name}.`)
+  },
   spec: ({ pipelines }) =>
     pipelines.length === 0
       ? null
@@ -374,11 +442,9 @@ const moveDeal: AgentTool = {
           ),
         },
   async run(ctx, input) {
-    const { pipelines } = await loadToolOptions(ctx.db, ctx.accountId)
-    const pipeline = byName(pipelines, input.funil)
-    if (!pipeline) return denied('Esse funil não existe ou não pode ser usado.')
-    const stage = byName(pipeline.stages, input.etapa)
-    if (!stage) return denied('Essa etapa não existe ou não pode ser usada.')
+    const found = resolveStage(input, (await loadToolOptions(ctx.db, ctx.accountId)).pipelines, false)
+    if ('refused' in found) return found.refused
+    const { pipeline, stage } = found
     const dealId = await openDealId(ctx, pipeline.id)
     if (!dealId) return denied('O contato não tem negócio em aberto nesse funil.')
 

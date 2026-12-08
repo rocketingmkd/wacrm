@@ -10,7 +10,7 @@ vi.mock('@/lib/deals/move-stage', async (importOriginal) => ({
 }))
 
 import { loadToolOptions } from './catalog'
-import { MAX_TOOL_CALLS, loadAgentTools } from './runtime'
+import { MAX_TOOL_CALLS, loadAgentTools, loadSimulatedTools } from './runtime'
 
 type Row = Record<string, unknown>
 
@@ -256,5 +256,42 @@ describe('actions', () => {
     const result = await bundle.run({ name: 'adicionar_etiqueta', input: { etiqueta: 'Interessado' } })
     expect(result).toEqual({ content: 'A ação falhou.', isError: true })
     expect(logged()).toMatchObject([{ status: 'error', result: 'relation contact_tags exploded' }])
+  })
+})
+
+describe('loadSimulatedTools', () => {
+  beforeEach(() => vi.clearAllMocks())
+
+  it('notes what the agent would do without writing or firing anything', async () => {
+    const { db, writes } = fakeDb(base())
+    const sim = (await loadSimulatedTools(db, 'acct', 'ag'))!
+
+    await sim.tools.run({ name: 'adicionar_etiqueta', input: { etiqueta: 'Interessado' } })
+    await sim.tools.run({ name: 'atualizar_campo', input: { campo: 'Cidade', valor: 'Natal' } })
+    await sim.tools.run({ name: 'criar_negocio', input: { funil: 'Vendas' } })
+    await sim.tools.run({ name: 'mover_negocio', input: { funil: 'Vendas', etapa: 'Proposta' } })
+
+    expect(sim.actions.map((a) => a.status)).toEqual(['ok', 'ok', 'ok', 'ok'])
+    expect(sim.actions[2].message).toContain('etapa Novo')
+    expect(writes).toEqual([])
+    expect(h.addTag).not.toHaveBeenCalled()
+    expect(h.dispatchStage).not.toHaveBeenCalled()
+  })
+
+  it('refuses what the live run would refuse', async () => {
+    const { db } = fakeDb(base())
+    const sim = (await loadSimulatedTools(db, 'acct', 'ag'))!
+
+    await sim.tools.run({ name: 'adicionar_etiqueta', input: { etiqueta: 'De outra conta' } })
+    await sim.tools.run({ name: 'atualizar_campo', input: { campo: 'email', valor: 'x' } })
+    await sim.tools.run({ name: 'mover_negocio', input: { funil: 'Vendas', etapa: 'Inexistente' } })
+    await sim.tools.run({ name: 'ver_contato', input: {} })
+
+    expect(sim.actions.map((a) => a.status)).toEqual(['denied', 'denied', 'denied', 'denied'])
+  })
+
+  it('is null for an agent with no tools', async () => {
+    const { db } = fakeDb({ ...base(), ai_agent_tools: [] })
+    expect(await loadSimulatedTools(db, 'acct', 'ag')).toBeNull()
   })
 })

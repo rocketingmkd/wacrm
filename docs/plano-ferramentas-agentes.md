@@ -1,7 +1,7 @@
 # Plano: ferramentas dos agentes de IA
 
 Item 2 das decisões de 04/12 (modelo Arco CRM: Ferramentas com risco, Política, Execuções, Teste).
-Situação: aprovado em 08/12. **Fase 1 implementada** na branch `feat/ferramentas-agentes`; migração 082 não aplicada, sem deploy.
+Situação: aprovado em 08/12. **Fases 1 e 2 implementadas** na branch `feat/ferramentas-agentes`; migração 082 não aplicada, sem deploy.
 
 ## Como é hoje
 
@@ -78,13 +78,14 @@ O **Copiloto geral** vem depois da fase 3, usando o mesmo catálogo.
 - Funil do Kanban automático da IA fica fora (a resposta seguinte desfaria o movimento).
 - Funil de agendamento fica fora.
 - Negócio criado pela IA não tem valor e não duplica um já aberto no mesmo funil.
-- Teste e rascunho de resposta ainda não usam ferramentas.
+- Rascunho de resposta não usa ferramentas.
 
-## Ligar uma ferramenta antes da fase 2
+## Telas (fase 2)
 
-Sem tela ainda, é uma linha no banco por ferramenta:
+Em Agentes de IA, ao editar um agente já salvo (só admin):
 
-```sql
-INSERT INTO ai_agent_tools (agent_id, account_id, tool)
-SELECT id, account_id, 'ver_contato' FROM ai_agents WHERE id = '<id do agente>';
-```
+- **Ferramentas**: cada chave salva na hora.
+- **Execuções**: as 50 mais recentes, com atalho para a conversa.
+- **Teste**: chat com o agente como está salvo. As ações são só simuladas, com as mesmas regras de entrada, sem gravar nem registrar nada. O Playground faz o mesmo.
+
+A simulação não tem contato real: não sabe se ele já tem negócio em aberto, etiqueta ou dado preenchido.

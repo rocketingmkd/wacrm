@@ -15,6 +15,10 @@ import {
   MoreHorizontal,
 } from 'lucide-react';
 import { useAuth } from '@/hooks/use-auth';
+import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
+import { AiAgentTools } from '@/components/agents/ai-agent-tools';
+import { AiAgentToolRuns } from '@/components/agents/ai-agent-tool-runs';
+import { AiPlayground } from '@/components/agents/ai-playground';
 import { canEditSettings } from '@/lib/auth/roles';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -132,6 +136,8 @@ export function AiAgentsManager({ onNeedProviderConfig }: { onNeedProviderConfig
   const [providerStatus, setProviderStatus] = useState<ProviderStatus | null>(null);
   const [members, setMembers] = useState<AccountMember[]>([]);
   const [draft, setDraft] = useState<DraftState | null>(null);
+  // Which part of the editor is open. A new agent only has the first.
+  const [editorTab, setEditorTab] = useState('config');
   const [saving, setSaving] = useState(false);
   const [testing, setTesting] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
@@ -188,6 +194,7 @@ export function AiAgentsManager({ onNeedProviderConfig }: { onNeedProviderConfig
       ? AI_PROVIDER_DEFAULT_MODEL[providerStatus.provider]
       : '';
     resetPromptGen();
+    setEditorTab('config');
     setDraft(emptyDraft(defaultModel));
   };
 
@@ -200,6 +207,7 @@ export function AiAgentsManager({ onNeedProviderConfig }: { onNeedProviderConfig
         return;
       }
       resetPromptGen();
+      setEditorTab('config');
       setDraft({
         id,
         name: data.name ?? '',
@@ -646,7 +654,18 @@ export function AiAgentsManager({ onNeedProviderConfig }: { onNeedProviderConfig
           </DialogHeader>
 
           {draft && (
-            <div className="max-h-[70vh] space-y-4 overflow-y-auto pr-1">
+          <Tabs value={editorTab} onValueChange={(v) => setEditorTab(String(v))} className="min-w-0">
+            {draft.id && (
+              <TabsList className="max-w-full">
+                <TabsTrigger value="config">Configuração</TabsTrigger>
+                <TabsTrigger value="tools">Ferramentas</TabsTrigger>
+                <TabsTrigger value="runs">Execuções</TabsTrigger>
+                <TabsTrigger value="test">Teste</TabsTrigger>
+              </TabsList>
+            )}
+            {/* keepMounted: switching tabs must not drop what was typed. */}
+            <TabsContent value="config" keepMounted>
+            <div className="max-h-[65vh] space-y-4 overflow-y-auto pr-1">
               <div className="grid gap-3 sm:grid-cols-2">
                 <div className="space-y-1.5">
                   <Label>Nome</Label>
@@ -987,16 +1006,39 @@ export function AiAgentsManager({ onNeedProviderConfig }: { onNeedProviderConfig
                 </p>
               )}
             </div>
+            </TabsContent>
+            {draft.id && (
+              <>
+                <TabsContent value="tools" className="max-h-[65vh] overflow-y-auto pr-1">
+                  <AiAgentTools agentId={draft.id} />
+                </TabsContent>
+                <TabsContent value="runs" className="max-h-[65vh] overflow-y-auto pr-1">
+                  <AiAgentToolRuns agentId={draft.id} />
+                </TabsContent>
+                <TabsContent value="test">
+                  <AiPlayground fixedAgentId={draft.id} />
+                </TabsContent>
+              </>
+            )}
+          </Tabs>
           )}
 
           <DialogFooter>
-            <Button variant="outline" onClick={() => setDraft(null)} disabled={saving}>
-              Cancelar
-            </Button>
-            <Button onClick={save} disabled={disabled}>
-              {saving && <Loader2 className="mr-1 h-4 w-4 animate-spin" />}
-              Salvar
-            </Button>
+            {editorTab === 'config' ? (
+              <>
+                <Button variant="outline" onClick={() => setDraft(null)} disabled={saving}>
+                  Cancelar
+                </Button>
+                <Button onClick={save} disabled={disabled}>
+                  {saving && <Loader2 className="mr-1 h-4 w-4 animate-spin" />}
+                  Salvar
+                </Button>
+              </>
+            ) : (
+              <Button variant="outline" onClick={() => setDraft(null)}>
+                Fechar
+              </Button>
+            )}
           </DialogFooter>
         </DialogContent>
       </Dialog>
