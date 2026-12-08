@@ -718,3 +718,57 @@ describe('Lead attribution on inbound messages', () => {
     expect(messageInserts[0]).toMatchObject({ content_text: 'Boa tarde' })
   })
 })
+
+describe('inbound messages without a contact profile', () => {
+  beforeEach(() => {
+    messageInserts.length = 0
+    contactInserts.length = 0
+    existingMessageRow = null
+    existingConversationRow = null
+    configRow = {
+      id: 'cfg-1',
+      account_id: 'acct-1',
+      user_id: 'user-1',
+      phone_number_id: 'PNID-1',
+      access_token: encrypt('plaintext-token'),
+    }
+    supabaseMock = makeSupabaseMock()
+  })
+
+  const text = (id: string, body: string) => ({
+    from: CUSTOMER_PHONE,
+    id,
+    timestamp: String(Math.floor(Date.now() / 1000)),
+    type: 'text',
+    text: { body },
+  })
+  const metadata = { display_phone_number: BUSINESS_PHONE, phone_number_id: 'PNID-1' }
+
+  it('stores the message and creates the contact without a name', async () => {
+    await postWebhook('messages', {
+      metadata,
+      contacts: [{ wa_id: CUSTOMER_PHONE }],
+      messages: [text('wamid-np-1', 'Oi')],
+    })
+
+    expect(contactInserts[0]).toMatchObject({ phone: CUSTOMER_PHONE, name: null })
+    expect(messageInserts[0]).toMatchObject({ content_text: 'Oi', message_id: 'wamid-np-1' })
+  })
+
+  it('keeps processing the batch when one message fails', async () => {
+    const errorLog = vi.spyOn(console, 'error').mockImplementation(() => {})
+    await postWebhook('messages', {
+      metadata,
+      contacts: [{ wa_id: CUSTOMER_PHONE, profile: { name: 'Cliente' } }],
+      // A message with no `type` makes parsing throw.
+      messages: [
+        { from: CUSTOMER_PHONE, id: 'wamid-broken', timestamp: 'x' },
+        text('wamid-ok', 'Segunda'),
+      ],
+    })
+
+    expect(messageInserts.map((m) => m.message_id)).toContain('wamid-ok')
+    expect(errorLog).toHaveBeenCalled()
+    errorLog.mockRestore()
+  })
+})
