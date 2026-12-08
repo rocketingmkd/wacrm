@@ -106,6 +106,25 @@ export interface AiUsage {
   totalTokens: number
 }
 
+/** One tool offered to the model; `parameters` is a JSON Schema object. */
+export interface ToolSpec {
+  name: string
+  description: string
+  parameters: Record<string, unknown>
+}
+
+/** One call the model asked for. `input` is untrusted. */
+export interface ToolCall {
+  name: string
+  input: Record<string, unknown>
+}
+
+/** The tools of one turn and how to run them (see ai/tools/runtime). */
+export interface ToolBundle {
+  specs: ToolSpec[]
+  run(call: ToolCall): Promise<{ content: string; isError: boolean }>
+}
+
 /** Raw text + usage a provider adapter returns before handoff parsing. */
 export interface ProviderResult {
   text: string

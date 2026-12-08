@@ -1,4 +1,4 @@
-import { AiError, type AiUsage, type ChatMessage } from '../types'
+import { AiError, type AiUsage, type ChatMessage, type ToolBundle } from '../types'
 
 // ============================================================
 // Bits shared by the OpenAI + Anthropic adapters.
@@ -10,6 +10,28 @@ export interface ProviderArgs {
   systemPrompt: string
   messages: ChatMessage[]
   timeoutMs: number
+  /** Omitted = a single plain completion, no tools in the request. */
+  tools?: ToolBundle
+}
+
+/** Requests a tool turn may make; the last one forbids further calls. */
+export const MAX_TOOL_ROUNDS = 4
+
+export function addUsage(total: AiUsage | null, next: AiUsage | null): AiUsage | null {
+  if (!total || !next) return total ?? next
+  return {
+    promptTokens: total.promptTokens + next.promptTokens,
+    completionTokens: total.completionTokens + next.completionTokens,
+    totalTokens: total.totalTokens + next.totalTokens,
+  }
+}
+
+/** Keep `[[...]]` control markers the model wrote before calling a tool;
+ *  the rest of that interim text is not part of the reply. */
+export function withEarlierMarkers(finalText: string, earlier: string[]): string {
+  const markers = earlier.flatMap((t) => t.match(/\[\[[\s\S]*?\]\]/g) ?? [])
+  const missing = markers.filter((m) => !finalText.includes(m))
+  return [finalText, ...missing].filter(Boolean).join(' ').trim()
 }
 
 /**

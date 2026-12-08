@@ -42,6 +42,7 @@ vi.mock('./config', () => ({
 vi.mock('./context', () => ({ buildConversationContext: h.buildConversationContext }))
 vi.mock('./knowledge', () => ({ retrieveKnowledge: h.retrieveKnowledge }))
 vi.mock('./generate', () => ({ generateReply: h.generateReply }))
+vi.mock('./tools/runtime', () => ({ loadAgentTools: async () => null, TOOL_GUIDANCE: '' }))
 vi.mock('@/lib/flows/meta-send', () => ({ engineSendText: h.engineSendText }))
 vi.mock('./handoff-notify', () => ({ notifyHandoffToTeam: h.notifyHandoffToTeam }))
 vi.mock('./kanban-sync', () => ({
