@@ -188,9 +188,6 @@ export const RATE_LIMITS = {
   /** Copilot insight refresh, per account — caps the team's combined
    *  forced refreshes on the shared BYO key. */
   aiCopilotAccount: { limit: 90, windowMs: 60_000 },
-  /** Copiloto radar scan, per account: one scan fans out up to 10 LLM
-   *  calls on the shared BYO key, so only a few scans a minute. */
-  aiRadar: { limit: 4, windowMs: 60_000 },
   /** Origem por frase: the dry run scans up to 5000 messages and the
    *  apply writes attributions, so a few runs a minute per user. */
   phraseScan: { limit: 10, windowMs: 60_000 },
