@@ -82,7 +82,7 @@ O **Copiloto geral** vem depois da fase 3, usando o mesmo catálogo.
 
 ## Telas (fase 2)
 
-Em Agentes de IA, ao editar um agente já salvo (só admin):
+Em Agentes de IA, na tela própria do agente, em `/agents/<id>` (só admin):
 
 - **Ferramentas**: cada chave salva na hora.
 - **Execuções**: as 50 mais recentes, com atalho para a conversa.
