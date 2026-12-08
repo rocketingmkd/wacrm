@@ -1,12 +1,18 @@
 "use client";
 
-import { WhatsAppConfig } from "@/components/settings/whatsapp-config";
+import { Suspense } from "react";
+
+import { ConnectionsShell } from "@/components/connections/connections-shell";
 
 /**
- * Conexão: the WhatsApp connection in its own page (it used to be a card
- * inside Settings). Official number (Meta Cloud API, Coexistence) plus the
- * optional unofficial session for reopening conversations.
+ * Conexão: official number (Meta Cloud API, Coexistence) with its message
+ * templates, plus the optional unofficial session. `useSearchParams` needs
+ * the Suspense boundary or the production build bails out.
  */
 export default function ConnectionPage() {
-  return <WhatsAppConfig />;
+  return (
+    <Suspense fallback={null}>
+      <ConnectionsShell />
+    </Suspense>
+  );
 }

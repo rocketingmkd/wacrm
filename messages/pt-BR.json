@@ -303,7 +303,7 @@
       "fillPlaceholders": "Preencha os campos para montar este modelo. A Meta exige que toda variável seja definida.",
       "pickTemplate": "Escolha um modelo aprovado do WhatsApp para enviar a este contato.",
       "noApprovedTemplates": "Nenhum modelo aprovado",
-      "noApprovedTemplatesHint": "Aprove um modelo no Meta WhatsApp Manager e sincronize em Configurações → Modelos.",
+      "noApprovedTemplatesHint": "Aprove um modelo no Meta WhatsApp Manager e sincronize em Conexões → Modelos de mensagem.",
       "preview": "Pré-visualização",
       "headerValuePlaceholder": "Valor da variável do cabeçalho",
       "bodyValuePlaceholder": "Valor de {val}",
@@ -1935,6 +1935,21 @@
       "reindex": "Reindexar",
       "reindexTooltip": "Reprocessar embeddings de todos os documentos (ex.: depois de adicionar uma chave de embeddings)",
       "loading": "Carregando…"
+    }
+  },
+  "Connections": {
+    "title": "Conexões",
+    "description": "Por onde o seu negócio fala com o cliente.",
+    "official": "API Oficial",
+    "unofficial": "Não oficial (QR)",
+    "connection": "Conexão",
+    "templates": "Modelos de mensagem",
+    "health": {
+      "ok": "conectado",
+      "warning": "requer atenção",
+      "down": "desconectado",
+      "off": "não está em uso",
+      "unknown": "verificando"
     }
   }
 }
