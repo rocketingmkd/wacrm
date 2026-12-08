@@ -15,14 +15,17 @@
     "createAccount": "Create account"
   },
   "Sidebar": {
-    "connection": "Connection",
+    "quickReplies": "Quick replies",
+    "sectionCrm": "CRM",
+    "sectionAi": "AI agent",
+    "sectionChannels": "Channels",
+    "sectionAnalytics": "Analytics",
+    "connection": "Connections",
     "reports": "Reports",
     "traffic": "Traffic sources",
     "integrations": "Integrations",
     "title": "CRM Template for WhatsApp",
     "sectionService": "Service",
-    "sectionGrowth": "Growth",
-    "sectionManagement": "Management",
     "dashboard": "Dashboard",
     "inbox": "Inbox",
     "notifications": "Notifications",
@@ -51,10 +54,11 @@
     "menuSignOut": "Sign out"
   },
   "Header": {
+    "quickReplies": "Quick replies",
     "flows": "Flows",
     "aiAgents": "AI Agents",
     "copilot": "Radar",
-    "connection": "Connection",
+    "connection": "Connections",
     "reports": "Reports",
     "traffic": "Traffic sources",
     "integrations": "Integrations",

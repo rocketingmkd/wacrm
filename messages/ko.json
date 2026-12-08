@@ -15,14 +15,17 @@
     "createAccount": "계정 만들기"
   },
   "Sidebar": {
+    "quickReplies": "빠른 답장",
+    "sectionCrm": "CRM",
+    "sectionAi": "AI 에이전트",
+    "sectionChannels": "채널",
+    "sectionAnalytics": "분석",
     "connection": "연결",
     "reports": "보고서",
     "traffic": "트래픽 출처",
     "integrations": "연동",
     "title": "WhatsApp용 CRM 템플릿",
     "sectionService": "고객 응대",
-    "sectionGrowth": "성장",
-    "sectionManagement": "관리",
     "dashboard": "대시보드",
     "inbox": "인박스",
     "notifications": "알림",
@@ -51,6 +54,7 @@
     "menuSignOut": "로그아웃"
   },
   "Header": {
+    "quickReplies": "빠른 답장",
     "flows": "플로우",
     "aiAgents": "AI 에이전트",
     "copilot": "레이더",
