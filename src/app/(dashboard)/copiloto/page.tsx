@@ -1,5 +1,5 @@
-import { CopilotRadar } from "@/components/copilot/copilot-radar";
+import { RiskRadar } from "@/components/copilot/risk-radar";
 
 export default function CopilotPage() {
-  return <CopilotRadar />;
+  return <RiskRadar />;
 }
