@@ -7,11 +7,11 @@ import { STATE_COOKIE, exchangeCode, redirectUri, verifyState } from '@/lib/goog
 /**
  * GET /api/google-ads/callback: Google sends the admin back here with `code`.
  * The URL of this route is the "URI de redirecionamento autorizado" in the
- * Google Cloud OAuth client. Every outcome ends in a redirect to /traffic
+ * Google Cloud OAuth client. Every outcome ends in a redirect to /google-ads
  * with ?google=ok or ?google=erro so the screen can say what happened.
  */
 function back(request: NextRequest, status: 'ok' | 'erro', reason?: string) {
-  const url = new URL('/traffic', request.url)
+  const url = new URL('/google-ads', request.url)
   url.searchParams.set('google', status)
   if (reason) url.searchParams.set('motivo', reason.slice(0, 200))
   const response = NextResponse.redirect(url)

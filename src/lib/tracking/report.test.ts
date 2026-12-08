@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { SOURCE_LABELS } from './attribution'
-import { attachConversationIds, buildAttributionCsv, buildDaySeries, type AttributionReport } from './report'
+import { attachConversationIds, buildAttributionCsv, buildDaySeries, filterReport, type AttributionReport } from './report'
 
 describe('buildDaySeries', () => {
   it('fills empty days and sums leads per source', () => {
@@ -59,3 +59,43 @@ describe('attachConversationIds', () => {
     expect(out.map((r) => r.conversation_id)).toEqual(['a-nova', 'b-sem-data', null])
   })
 })
+
+describe('filterReport', () => {
+  const row = (source: 'google' | 'meta_ctwa' | 'meta_site' | 'other', leads: number) => ({
+    source,
+    leads,
+    // The database returns sums as strings.
+    deals: '1' as unknown as number,
+    won: 1,
+    won_value: '10.5' as unknown as number,
+  })
+  const report: AttributionReport = {
+    totals: { leads: 10, deals: 4, won: 4, won_value: 42 },
+    untracked: 3,
+    by_source: [row('google', 4), row('meta_ctwa', 3), row('meta_site', 2), row('other', 1)],
+    by_campaign: [
+      { ...row('google', 4), campaign: 'g' },
+      { ...row('meta_site', 2), campaign: 'm' },
+    ],
+    per_day: [
+      { day: '2026-12-01', source: 'google', leads: 4 },
+      { day: '2026-12-01', source: 'other', leads: 1 },
+    ],
+    recent: [],
+  }
+
+  it('keeps one platform and rebuilds its totals', () => {
+    const google = filterReport(report, 'google')
+    expect(google.totals).toEqual({ leads: 4, deals: 1, won: 1, won_value: 10.5 })
+    expect(google.by_campaign.map((c) => c.campaign)).toEqual(['g'])
+    expect(google.per_day).toHaveLength(1)
+    expect(google.untracked).toBe(3)
+  })
+
+  it('counts both Meta entry points as Meta', () => {
+    const meta = filterReport(report, 'meta')
+    expect(meta.totals).toEqual({ leads: 5, deals: 2, won: 2, won_value: 21 })
+    expect(meta.per_day).toEqual([])
+  })
+})
+

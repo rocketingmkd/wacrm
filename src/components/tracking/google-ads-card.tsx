@@ -39,7 +39,7 @@ export function GoogleAdsCard({ enabled, onEnabledChange, validateOnly, onValida
   const [customerId, setCustomerId] = useState("");
   const [loginId, setLoginId] = useState("");
   const [busy, setBusy] = useState<"save" | "test" | "disconnect" | null>(null);
-  // Coming back from Google: /traffic?google=ok or ?google=erro&motivo=...
+  // Coming back from Google: /google-ads?google=ok or ?google=erro&motivo=...
   // The card only mounts after the panel loaded on the client, never during SSR.
   const [notice, setNotice] = useState<Notice>(() => {
     if (typeof window === "undefined") return null;
