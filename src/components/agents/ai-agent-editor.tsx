@@ -24,6 +24,7 @@ import { AiKnowledgeCard } from '@/components/settings/ai-knowledge';
 import { AiAgentTools } from '@/components/agents/ai-agent-tools';
 import { AiAgentToolRuns } from '@/components/agents/ai-agent-tool-runs';
 import { AiPlayground } from '@/components/agents/ai-playground';
+import { TAB_CLASS, TAB_LIST_CLASS } from '@/components/agents/tab-classes';
 import { AI_PROVIDER_DEFAULT_MODEL } from '@/lib/ai/defaults';
 import { slugifyAgentName } from '@/lib/ai/slug';
 import type { AiProvider } from '@/lib/ai/types';
@@ -435,11 +436,11 @@ export function AiAgentEditor({
 
       <Tabs value={editorTab} onValueChange={(v) => changeTab(String(v))} className="min-w-0 gap-4">
         {draft.id && (
-          <TabsList className="max-w-full">
-            <TabsTrigger value="config">Configuração</TabsTrigger>
-            <TabsTrigger value="tools">Ferramentas</TabsTrigger>
-            <TabsTrigger value="runs">Execuções</TabsTrigger>
-            <TabsTrigger value="test">Teste</TabsTrigger>
+          <TabsList className={`w-full justify-start ${TAB_LIST_CLASS}`}>
+            <TabsTrigger value="config" className={TAB_CLASS}>Configuração</TabsTrigger>
+            <TabsTrigger value="tools" className={TAB_CLASS}>Ferramentas</TabsTrigger>
+            <TabsTrigger value="runs" className={TAB_CLASS}>Execuções</TabsTrigger>
+            <TabsTrigger value="test" className={TAB_CLASS}>Teste</TabsTrigger>
           </TabsList>
         )}
             {/* keepMounted: switching tabs must not drop what was typed. */}
