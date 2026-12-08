@@ -1,7 +1,7 @@
 # Plano: ferramentas dos agentes de IA
 
 Item 2 das decisões de 04/12 (modelo Arco CRM: Ferramentas com risco, Política, Execuções, Teste).
-Situação: aprovado em 08/12. **Fases 1 e 2 implementadas** na branch `feat/ferramentas-agentes`; migração 082 não aplicada, sem deploy.
+Situação: aprovado em 08/12. **Fases 1 e 2 publicadas** em 08/12 (migração 082 aplicada). Falta o teste com IA real; depois vem a fase 3.
 
 ## Como é hoje
 
