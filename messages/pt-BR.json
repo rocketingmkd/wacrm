@@ -15,14 +15,17 @@
     "createAccount": "Criar conta"
   },
   "Sidebar": {
-    "connection": "Conexão",
+    "quickReplies": "Respostas rápidas",
+    "sectionCrm": "CRM",
+    "sectionAi": "Agente de IA",
+    "sectionChannels": "Canais",
+    "sectionAnalytics": "Análise",
+    "connection": "Conexões",
     "reports": "Relatórios",
     "traffic": "Origem do tráfego",
     "integrations": "Integrações",
     "title": "Rocketing CRM",
     "sectionService": "Atendimento",
-    "sectionGrowth": "Crescimento",
-    "sectionManagement": "Gestão",
     "dashboard": "Painel",
     "inbox": "Caixa de entrada",
     "notifications": "Notificações",
@@ -51,10 +54,11 @@
     "menuSignOut": "Sair"
   },
   "Header": {
+    "quickReplies": "Respostas rápidas",
     "flows": "Fluxos",
     "aiAgents": "Agentes de IA",
     "copilot": "Radar",
-    "connection": "Conexão",
+    "connection": "Conexões",
     "reports": "Relatórios",
     "traffic": "Origem do tráfego",
     "integrations": "Integrações",

@@ -15,6 +15,7 @@ import {
   Bell,
   Bot,
   CalendarDays,
+  ChevronDown,
   ChevronsLeft,
   ChevronsRight,
   Crown,
@@ -22,17 +23,18 @@ import {
   LayoutDashboard,
   LogOut,
   MessageSquare,
-  Plug,
   Radar,
   Radio,
   Settings,
   Shield,
   ShieldCheck,
   Smartphone,
+  TextQuote,
   User,
   UserCog,
   Users,
   UsersRound,
+  Webhook,
   Workflow,
   X,
   Zap,
@@ -109,39 +111,55 @@ interface NavItem {
   minRole?: AccountRole;
 }
 
+// Grouped by what the person is trying to do, daily use first.
 const navSections: { labelKey: string; items: NavItem[] }[] = [
   {
     labelKey: "sectionService",
     items: [
       { href: "/dashboard", labelKey: "dashboard", icon: LayoutDashboard },
       { href: "/inbox", labelKey: "inbox", icon: MessageSquare },
-      { href: "/notifications", labelKey: "notifications", icon: Bell },
-      { href: "/pipelines", labelKey: "pipelines", icon: GitBranch },
+      { href: "/copiloto", labelKey: "copilot", icon: Radar, feature: "aiCopilot" },
       { href: "/agenda", labelKey: "agenda", icon: CalendarDays },
+      { href: "/respostas-rapidas", labelKey: "quickReplies", icon: TextQuote },
+      { href: "/notifications", labelKey: "notifications", icon: Bell },
     ],
   },
   {
-    labelKey: "sectionGrowth",
+    labelKey: "sectionCrm",
     items: [
+      { href: "/pipelines", labelKey: "pipelines", icon: GitBranch },
+      { href: "/contacts", labelKey: "contacts", icon: Users },
       { href: "/broadcasts", labelKey: "broadcasts", icon: Radio },
+    ],
+  },
+  {
+    labelKey: "sectionAi",
+    items: [
+      { href: "/agents", labelKey: "aiAgents", icon: Bot },
       { href: "/automations", labelKey: "automations", icon: Zap },
       { href: "/flows", labelKey: "flows", icon: Workflow, beta: true, feature: "flows" },
-      { href: "/agents", labelKey: "aiAgents", icon: Bot },
-      { href: "/copiloto", labelKey: "copilot", icon: Radar, feature: "aiCopilot" },
     ],
   },
   {
-    labelKey: "sectionManagement",
+    labelKey: "sectionChannels",
     items: [
-      { href: "/contacts", labelKey: "contacts", icon: Users },
+      { href: "/connection", labelKey: "connection", icon: Smartphone },
+      { href: "/integrations", labelKey: "integrations", icon: Webhook, minRole: "admin" },
+    ],
+  },
+  {
+    labelKey: "sectionAnalytics",
+    items: [
       { href: "/reports", labelKey: "reports", icon: BarChart3, minRole: "admin" },
       { href: "/traffic", labelKey: "traffic", icon: Megaphone, minRole: "admin" },
-      { href: "/integrations", labelKey: "integrations", icon: Plug, minRole: "admin" },
-      { href: "/connection", labelKey: "connection", icon: Smartphone },
-      { href: "/settings", labelKey: "settings", icon: Settings },
     ],
   },
 ];
+
+// Pinned below the scrolling area, so it never depends on scrolling.
+const settingsItem: NavItem = { href: "/settings", labelKey: "settings", icon: Settings };
+
+const CLOSED_GROUPS_KEY = "sidebar-closed-groups";
 
 interface SidebarProps {
   /** Controlled on mobile by the Header's hamburger button. Ignored on lg+. */
@@ -169,6 +187,19 @@ export function Sidebar({ open = false, onClose }: SidebarProps) {
   // in the /platform layout) is the real gate; this only decides
   // whether to show the link, so it fails closed on any error.
   const [isPlatformAdmin, setIsPlatformAdmin] = useState(false);
+  // Closed groups are stored (not the open ones), so "nothing saved"
+  // already means everything is open.
+  const [closedGroups, setClosedGroups] = useState<string[]>([]);
+  const toggleGroup = (key: string) =>
+    setClosedGroups((prev) => {
+      const next = prev.includes(key) ? prev.filter((k) => k !== key) : [...prev, key];
+      try {
+        localStorage.setItem(CLOSED_GROUPS_KEY, JSON.stringify(next));
+      } catch {
+        /* preference just won't persist */
+      }
+      return next;
+    });
   // Desktop-only "icons only" mode, remembered per browser. Read after
   // mount (not in the initial state) so server and client markup match.
   const [collapsed, setCollapsed] = useState(false);
@@ -176,6 +207,8 @@ export function Sidebar({ open = false, onClose }: SidebarProps) {
     try {
       // eslint-disable-next-line react-hooks/set-state-in-effect -- restore after mount to avoid a hydration mismatch
       setCollapsed(localStorage.getItem("sidebar-collapsed") === "1");
+      const saved: unknown = JSON.parse(localStorage.getItem(CLOSED_GROUPS_KEY) ?? "[]");
+      if (Array.isArray(saved)) setClosedGroups(saved.map(String));
     } catch {
       /* storage blocked: stay expanded */
     }
@@ -242,6 +275,77 @@ export function Sidebar({ open = false, onClose }: SidebarProps) {
     };
   }, [open, onClose]);
 
+  const isItemActive = (href: string) =>
+    pathname === href || (href !== "/dashboard" && pathname.startsWith(href));
+
+  const renderItem = (item: NavItem) => {
+    const isActive = isItemActive(item.href);
+
+    const showUnreadDot = item.href === "/inbox" && totalUnread > 0 && !isActive;
+
+    // Unlike the inbox dot, the notifications count stays visible
+    // even while the page is active: it reflects unread state
+    // (cleared by marking notifications read), not "currently
+    // viewing this section".
+    const showNotificationBadge = item.href === "/notifications" && unreadNotifications > 0;
+
+    return (
+      <li key={item.href}>
+        <Link
+          href={item.href}
+          title={collapsed ? t(item.labelKey as string) : undefined}
+          aria-current={isActive ? "page" : undefined}
+          className={cn(
+            collapsed && "lg:justify-center lg:px-0",
+            // Taller on mobile so fingers can hit the row reliably (44px or more).
+            "relative flex items-center gap-3 rounded-xl px-3 py-2.5 text-[14px] font-medium transition-colors lg:py-1",
+            isActive
+              ? "bg-primary text-primary-foreground"
+              : "text-muted-foreground hover:bg-card-2 hover:text-foreground",
+          )}
+        >
+          <item.icon className="h-[18px] w-[18px] shrink-0" />
+          <span className={cn("flex-1 truncate", hideWhenCollapsed)}>{t(item.labelKey as string)}</span>
+          {item.beta && (
+            <span
+              aria-label={t("beta")}
+              className={cn(
+                "rounded-full border px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wider",
+                isActive
+                  ? "border-primary-foreground/40 text-primary-foreground"
+                  : "border-amber-500/40 bg-amber-500/10 text-amber-300",
+                hideWhenCollapsed,
+              )}
+            >
+              {t("beta")}
+            </span>
+          )}
+          {showUnreadDot && (
+            <span
+              aria-label={t("unreadConversations", { count: totalUnread })}
+              className={cn("relative flex h-2 w-2", collapsed && "lg:absolute lg:right-3 lg:top-2")}
+            >
+              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-primary opacity-75" />
+              <span className="relative inline-flex h-2 w-2 rounded-full bg-primary" />
+            </span>
+          )}
+          {showNotificationBadge && (
+            <span
+              aria-label={t("unreadNotifications", { count: unreadNotifications })}
+              className={cn(
+                "flex h-5 min-w-5 items-center justify-center rounded-full px-1 text-[10px] font-semibold",
+                isActive ? "bg-primary-foreground text-primary" : "bg-primary text-primary-foreground",
+                collapsed && "lg:absolute lg:right-1 lg:top-0",
+              )}
+            >
+              {unreadNotifications > 9 ? "9+" : unreadNotifications}
+            </span>
+          )}
+        </Link>
+      </li>
+    );
+  };
+
   return (
     <>
       {/* Backdrop — only exists on mobile and only when open. Clicking
@@ -306,86 +410,58 @@ export function Sidebar({ open = false, onClose }: SidebarProps) {
           </button>
         </div>
 
-        {/* Main navigation, grouped in labelled sections */}
-        <nav className={cn("flex-1 space-y-4 overflow-y-auto px-3 py-3", collapsed && "lg:px-2")}>
-          {visibleSections.map((section) => (
-            <div key={section.labelKey}>
-              <p className={cn("mb-1.5 px-3 text-[11px] font-semibold uppercase tracking-[0.12em] text-muted-foreground/80", hideWhenCollapsed)}>
-                {t(section.labelKey as string)}
-              </p>
-              <ul className="flex flex-col gap-1">
-                {section.items.map((item) => {
-                  const isActive =
-                    pathname === item.href ||
-                    (item.href !== "/dashboard" && pathname.startsWith(item.href));
-
-                  const showUnreadDot =
-                    item.href === "/inbox" && totalUnread > 0 && !isActive;
-
-                  // Unlike the inbox dot, the notifications count stays visible
-                  // even while the page is active: it reflects unread state
-                  // (cleared by marking notifications read), not "currently
-                  // viewing this section".
-                  const showNotificationBadge =
-                    item.href === "/notifications" && unreadNotifications > 0;
-
-                  return (
-                    <li key={item.href}>
-                      <Link
-                        href={item.href}
-                        title={collapsed ? t(item.labelKey as string) : undefined}
-                        className={cn(
-                          collapsed && "lg:justify-center lg:px-0",
-                          // Taller on mobile so fingers can hit the row reliably (44px or more).
-                          "relative flex items-center gap-3 rounded-xl px-3 py-2 text-[14px] font-medium transition-colors",
-                          isActive
-                            ? "bg-primary-soft text-foreground shadow-[inset_0_0_0_1px_var(--primary-soft-2),0_0_22px_-10px_var(--primary)]"
-                            : "text-muted-foreground hover:bg-card-2 hover:text-foreground",
-                        )}
-                      >
-                        {isActive && (
-                          <span
-                            aria-hidden
-                            className="absolute bottom-2 left-0 top-2 w-[3px] rounded-r bg-primary shadow-[0_0_12px_var(--primary)]"
-                          />
-                        )}
-                        <item.icon
-                          className={cn("h-[18px] w-[18px] shrink-0", isActive && "text-primary")}
-                        />
-                        <span className={cn("flex-1 truncate", hideWhenCollapsed)}>{t(item.labelKey as string)}</span>
-                        {item.beta && (
-                          <span
-                            aria-label={t("beta")}
-                            className={cn("rounded-full border border-amber-500/40 bg-amber-500/10 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wider text-amber-300", hideWhenCollapsed)}
-                          >
-                            {t("beta")}
-                          </span>
-                        )}
-                        {showUnreadDot && (
-                          <span
-                            aria-label={t("unreadConversations", { count: totalUnread })}
-                            className={cn("relative flex h-2 w-2", collapsed && "lg:absolute lg:right-3 lg:top-2")}
-                          >
-                            <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-primary opacity-75" />
-                            <span className="relative inline-flex h-2 w-2 rounded-full bg-primary" />
-                          </span>
-                        )}
-                        {showNotificationBadge && (
-                          <span
-                            aria-label={t("unreadNotifications", { count: unreadNotifications })}
-                            className={cn("flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-semibold text-primary-foreground", collapsed && "lg:absolute lg:right-1 lg:top-0")}
-                          >
-                            {unreadNotifications > 9 ? "9+" : unreadNotifications}
-                          </span>
-                        )}
-                      </Link>
-                    </li>
-                  );
-                })}
-              </ul>
-            </div>
-          ))}
+        {/* Main navigation, grouped in sections that open and close */}
+        <nav className={cn("flex-1 space-y-2 overflow-y-auto px-3 py-2", collapsed && "lg:px-2")}>
+          {visibleSections.map((section) => {
+            const closed = closedGroups.includes(section.labelKey);
+            const hasActive = section.items.some((item) => isItemActive(item.href));
+            // Unread counts must not disappear along with a closed group.
+            const hiddenUnread =
+              closed &&
+              section.items.some(
+                (item) =>
+                  (item.href === "/inbox" && totalUnread > 0) ||
+                  (item.href === "/notifications" && unreadNotifications > 0),
+              );
+            const listId = `nav-${section.labelKey}`;
+            return (
+              <div
+                key={section.labelKey}
+                className={cn(collapsed && "lg:border-t lg:border-border lg:pt-2 lg:first:border-t-0 lg:first:pt-0")}
+              >
+                <button
+                  type="button"
+                  onClick={() => toggleGroup(section.labelKey)}
+                  aria-expanded={!closed}
+                  aria-controls={listId}
+                  className={cn(
+                    "flex w-full items-center gap-2 rounded-md px-3 py-0.5 text-[11px] font-semibold uppercase tracking-[0.12em] transition-colors hover:bg-card-2 hover:text-foreground",
+                    closed && hasActive ? "text-primary" : "text-muted-foreground/80",
+                    hideWhenCollapsed,
+                  )}
+                >
+                  <span className="flex-1 truncate text-left">{t(section.labelKey as string)}</span>
+                  {hiddenUnread && <span aria-hidden className="h-2 w-2 rounded-full bg-primary" />}
+                  <ChevronDown
+                    aria-hidden
+                    className={cn("h-3.5 w-3.5 shrink-0 transition-transform", closed && "-rotate-90")}
+                  />
+                </button>
+                {/* The icons-only rail has no headers, so it shows everything. */}
+                <ul
+                  id={listId}
+                  className={cn("mt-0.5 flex flex-col gap-0.5", closed && "hidden", closed && collapsed && "lg:flex")}
+                >
+                  {section.items.map(renderItem)}
+                </ul>
+              </div>
+            );
+          })}
         </nav>
+
+        <div className={cn("shrink-0 border-t border-border px-3 py-1", collapsed && "lg:px-2")}>
+          <ul>{renderItem(settingsItem)}</ul>
+        </div>
 
         {/* User section */}
         <div className={cn("shrink-0 border-t border-border p-3", collapsed && "lg:px-2")}>
