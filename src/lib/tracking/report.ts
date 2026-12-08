@@ -33,6 +33,43 @@ export interface AttributionReport {
   }[]
 }
 
+export type AdPlatform = 'google' | 'meta'
+
+export const PLATFORM_SOURCES: Record<AdPlatform, readonly AttributionSource[]> = {
+  google: ['google'],
+  meta: ['meta_ctwa', 'meta_site'],
+}
+
+export function isAdPlatform(value: unknown): value is AdPlatform {
+  return value === 'google' || value === 'meta'
+}
+
+/**
+ * The report of one ad platform. Totals are rebuilt from `by_source`,
+ * which is never truncated. `untracked` has no source, so it stays.
+ */
+export function filterReport(report: AttributionReport, platform: AdPlatform): AttributionReport {
+  const sources = PLATFORM_SOURCES[platform]
+  const mine = <T extends { source: AttributionSource }>(rows: T[]) =>
+    rows.filter((r) => sources.includes(r.source))
+  const by_source = mine(report.by_source)
+  const totals = { leads: 0, deals: 0, won: 0, won_value: 0 }
+  for (const row of by_source) {
+    totals.leads += Number(row.leads)
+    totals.deals += Number(row.deals)
+    totals.won += Number(row.won)
+    totals.won_value += Number(row.won_value)
+  }
+  return {
+    totals,
+    untracked: report.untracked,
+    by_source,
+    by_campaign: mine(report.by_campaign),
+    per_day: mine(report.per_day),
+    recent: mine(report.recent),
+  }
+}
+
 /**
  * Anexa a cada lead recente o id da conversa mais recente do contato, para
  * o botão "Abrir conversa". `conversations` pode vir em qualquer ordem.

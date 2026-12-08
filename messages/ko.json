@@ -15,11 +15,13 @@
     "createAccount": "계정 만들기"
   },
   "Sidebar": {
+    "googleAds": "Google Ads",
+    "metaAds": "Meta Ads",
     "quickReplies": "빠른 답장",
     "sectionCrm": "CRM",
     "sectionAi": "AI 에이전트",
     "sectionChannels": "채널",
-    "sectionAnalytics": "분석",
+    "sectionTraffic": "트래픽 출처",
     "connection": "연결",
     "reports": "보고서",
     "traffic": "트래픽 출처",
@@ -54,6 +56,8 @@
     "menuSignOut": "로그아웃"
   },
   "Header": {
+    "googleAds": "Google Ads",
+    "metaAds": "Meta Ads",
     "quickReplies": "빠른 답장",
     "flows": "플로우",
     "aiAgents": "AI 에이전트",

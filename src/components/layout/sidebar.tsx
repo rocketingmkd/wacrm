@@ -25,6 +25,7 @@ import {
   MessageSquare,
   Radar,
   Radio,
+  Search,
   Settings,
   Shield,
   ShieldCheck,
@@ -148,10 +149,11 @@ const navSections: { labelKey: string; items: NavItem[] }[] = [
     ],
   },
   {
-    labelKey: "sectionAnalytics",
+    labelKey: "sectionTraffic",
     items: [
       { href: "/reports", labelKey: "reports", icon: BarChart3, minRole: "admin" },
-      { href: "/traffic", labelKey: "traffic", icon: Megaphone, minRole: "admin" },
+      { href: "/google-ads", labelKey: "googleAds", icon: Search, minRole: "admin" },
+      { href: "/meta-ads", labelKey: "metaAds", icon: Megaphone, minRole: "admin" },
     ],
   },
 ];

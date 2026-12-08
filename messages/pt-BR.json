@@ -15,11 +15,13 @@
     "createAccount": "Criar conta"
   },
   "Sidebar": {
+    "googleAds": "Google Ads",
+    "metaAds": "Meta Ads",
     "quickReplies": "Respostas rápidas",
     "sectionCrm": "CRM",
     "sectionAi": "Agente de IA",
     "sectionChannels": "Canais",
-    "sectionAnalytics": "Análise",
+    "sectionTraffic": "Origem do tráfego",
     "connection": "Conexões",
     "reports": "Relatórios",
     "traffic": "Origem do tráfego",
@@ -54,6 +56,8 @@
     "menuSignOut": "Sair"
   },
   "Header": {
+    "googleAds": "Google Ads",
+    "metaAds": "Meta Ads",
     "quickReplies": "Respostas rápidas",
     "flows": "Fluxos",
     "aiAgents": "Agentes de IA",
