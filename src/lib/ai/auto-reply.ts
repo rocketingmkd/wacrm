@@ -3,6 +3,7 @@ import { loadAiAgent, loadReceptionistAgent } from './config'
 import { buildConversationContext } from './context'
 import { retrieveKnowledge } from './knowledge'
 import { generateReply } from './generate'
+import { TOOL_GUIDANCE, loadAgentTools } from './tools/runtime'
 import { buildSystemPrompt, aiTimezone, type TransferableAgent } from './defaults'
 import { buildHandoffSummary } from './handoff'
 import { notifyHandoffToTeam } from './handoff-notify'
@@ -398,10 +399,27 @@ export async function runAgentTurn(db: SupabaseClient, state: TurnState): Promis
         : undefined,
     })
 
+  // Null for an agent with no tool turned on: the call below is then a
+  // plain completion, same prompt as always.
+  const tools = await loadAgentTools({
+    db,
+    accountId,
+    contactId,
+    conversationId,
+    userId: configOwnerUserId,
+    agentId: agent.id,
+    agentName: agent.name,
+  })
+
+  // The booking retry further down deliberately gets no tools, so an
+  // action already taken in this turn can't run a second time.
   let generation: GenerateResult = await generateReply({
     config: agent,
-    systemPrompt: buildPrompt(availability),
+    systemPrompt: tools
+      ? `${buildPrompt(availability)}\n\n${TOOL_GUIDANCE}`
+      : buildPrompt(availability),
     messages,
+    tools: tools ?? undefined,
   })
 
   // Record token spend on the account's BYO key. Fire-and-forget so it

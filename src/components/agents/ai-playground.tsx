@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
-import { Bot, RotateCcw, Send, Loader2, UserCircle2, ArrowRight, ArrowLeftRight } from 'lucide-react';
+import { Bot, RotateCcw, Send, Loader2, UserCircle2, ArrowRight, ArrowLeftRight, Wrench } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import {
@@ -12,6 +12,15 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import { formatToolInput } from './format-tool-input';
+
+/** One tool call the agent would have made; nothing was executed. */
+interface Action {
+  label: string;
+  input: Record<string, unknown>;
+  status: 'ok' | 'denied' | 'error';
+  message: string;
+}
 
 interface Turn {
   role: 'user' | 'assistant';
@@ -21,6 +30,8 @@ interface Turn {
   /** assistant-only: the agent asked to transfer to another agent's slug
    *  (not simulated here — just surfaced, see the multi-agent plan). */
   transferTo?: string | null;
+  /** assistant-only: tools the agent would have used. */
+  actions?: Action[];
 }
 
 interface AgentOption {
@@ -30,12 +41,19 @@ interface AgentOption {
   is_receptionist: boolean;
 }
 
-export function AiPlayground({ onGoToSetup }: { onGoToSetup?: () => void }) {
+export function AiPlayground({
+  onGoToSetup,
+  fixedAgentId,
+}: {
+  onGoToSetup?: () => void;
+  /** Set by the agent editor: test this agent only, without the picker. */
+  fixedAgentId?: string;
+}) {
   const [turns, setTurns] = useState<Turn[]>([]);
   const [input, setInput] = useState('');
   const [sending, setSending] = useState(false);
   const [agents, setAgents] = useState<AgentOption[]>([]);
-  const [agentId, setAgentId] = useState<string>('');
+  const [agentId, setAgentId] = useState<string>(fixedAgentId ?? '');
   const scrollRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -43,6 +61,7 @@ export function AiPlayground({ onGoToSetup }: { onGoToSetup?: () => void }) {
   }, [turns, sending]);
 
   useEffect(() => {
+    if (fixedAgentId) return;
     let cancelled = false;
     (async () => {
       try {
@@ -61,7 +80,7 @@ export function AiPlayground({ onGoToSetup }: { onGoToSetup?: () => void }) {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [fixedAgentId]);
 
   const changeAgent = (id: string | null) => {
     if (!id) return;
@@ -109,6 +128,7 @@ export function AiPlayground({ onGoToSetup }: { onGoToSetup?: () => void }) {
               : '',
           handoff: Boolean(data.handoff),
           transferTo: typeof data.transfer_to === 'string' ? data.transfer_to : null,
+          actions: Array.isArray(data.actions) ? (data.actions as Action[]) : [],
         },
       ]);
     } catch {
@@ -128,12 +148,19 @@ export function AiPlayground({ onGoToSetup }: { onGoToSetup?: () => void }) {
   };
 
   return (
-    <div className="flex h-[60vh] min-h-[420px] flex-col rounded-xl border border-border bg-card">
+    <div
+      className={cn(
+        'flex flex-col rounded-xl border border-border bg-card',
+        fixedAgentId ? 'h-[55vh] min-h-[320px]' : 'h-[60vh] min-h-[420px]',
+      )}
+    >
       {/* Header */}
       <div className="flex items-center justify-between gap-2 border-b border-border px-4 py-3">
         <div className="flex min-w-0 items-center gap-2">
           <Bot className="h-4 w-4 shrink-0 text-primary" />
-          <span className="shrink-0 text-sm font-medium text-foreground">Playground</span>
+          <span className="shrink-0 text-sm font-medium text-foreground">
+            {fixedAgentId ? 'Teste' : 'Playground'}
+          </span>
           {agents.length > 1 && (
             <Select value={agentId} onValueChange={changeAgent} disabled={sending}>
               <SelectTrigger className="h-7 w-auto min-w-[9rem] gap-1 px-2 text-xs">
@@ -171,8 +198,12 @@ export function AiPlayground({ onGoToSetup }: { onGoToSetup?: () => void }) {
             <Bot className="mb-2 h-8 w-8 text-muted-foreground/60" />
             <p>Envie uma mensagem para ver como seu agente responderia.</p>
             <p className="mt-1 text-xs">
-              Ele usa sua base de conhecimento e se comporta exatamente como o
-              bot de resposta automática, inclusive na transferência para humano.
+              Ele usa sua base de conhecimento e se comporta como o bot de resposta
+              automática, inclusive na transferência para humano.
+            </p>
+            <p className="mt-1 text-xs">
+              As ferramentas aparecem como simulação: nada é alterado no CRM.
+              {fixedAgentId && ' Vale o agente como está salvo.'}
             </p>
             {onGoToSetup && (
               <Button
@@ -207,6 +238,23 @@ export function AiPlayground({ onGoToSetup }: { onGoToSetup?: () => void }) {
               )}
             >
               {t.content && <p className="whitespace-pre-wrap">{t.content}</p>}
+              {t.actions?.map((action, j) => (
+                <p
+                  key={j}
+                  className={cn(
+                    'flex items-start gap-1 break-words text-xs',
+                    action.status === 'ok' ? 'text-violet-500' : 'text-amber-500',
+                    (t.content || j > 0) && 'mt-1.5 border-t border-border/50 pt-1.5',
+                  )}
+                >
+                  <Wrench className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                  <span>
+                    {action.status === 'ok' ? 'Usaria' : 'Seria recusada'}: {action.label}
+                    {formatToolInput(action.input) && ` (${formatToolInput(action.input)})`}
+                    {action.status !== 'ok' && `. ${action.message}`}
+                  </span>
+                </p>
+              ))}
               {t.role === 'assistant' && t.handoff && (
                 <p
                   className={cn(

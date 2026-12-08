@@ -6,6 +6,8 @@ import { retrieveKnowledge } from '@/lib/ai/knowledge'
 import { generateReply } from '@/lib/ai/generate'
 import { buildSystemPrompt } from '@/lib/ai/defaults'
 import { latestUserMessage } from '@/lib/ai/query'
+import { loadSimulatedTools, TOOL_GUIDANCE } from '@/lib/ai/tools/runtime'
+import { supabaseAdmin } from '@/lib/supabase/admin'
 import { AiError, type ChatMessage } from '@/lib/ai/types'
 
 // Keep the tested transcript bounded, mirroring the live context window.
@@ -24,6 +26,8 @@ const MAX_TURNS = 20
  * transcript each turn. Transfers are NOT simulated here — the reply
  * just reports `transfer_to` when the model asks for one, same as
  * `handoff` (see the multi-agent plan's declared out-of-scope list).
+ * Tools are offered but only simulated: `actions` lists what the agent
+ * would have done, and nothing in the CRM changes.
  */
 export async function POST(request: Request) {
   try {
@@ -90,12 +94,22 @@ export async function POST(request: Request) {
       availableAgents,
     })
 
+    // Service role so the simulation sees the same safety rules as a live
+    // turn (conversion rules are admin-only under RLS). Reads only.
+    const simulation = await loadSimulatedTools(supabaseAdmin(), accountId, config.id)
+
     const { text, handoff, transferToSlug } = await generateReply({
       config,
-      systemPrompt,
+      systemPrompt: simulation ? `${systemPrompt}\n\n${TOOL_GUIDANCE}` : systemPrompt,
       messages,
+      tools: simulation?.tools,
     })
-    return NextResponse.json({ reply: text, handoff, transfer_to: transferToSlug })
+    return NextResponse.json({
+      reply: text,
+      handoff,
+      transfer_to: transferToSlug,
+      actions: simulation?.actions ?? [],
+    })
   } catch (err) {
     if (err instanceof AiError) {
       return NextResponse.json(

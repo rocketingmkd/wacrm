@@ -32,6 +32,8 @@ import { addContactTagAndDispatch } from '@/lib/contacts/tag-events'
 import { engineSendText, engineSendTemplate, engineSendInteractive } from './meta-send'
 import { validateInteractivePayload } from '@/lib/whatsapp/interactive'
 import { isDeliverableUrl } from '@/lib/webhooks/ssrf'
+import { writeContactField } from '@/lib/contacts/write-field'
+import { insertOpenDeal } from '@/lib/deals/create'
 
 // ------------------------------------------------------------
 // Public API
@@ -574,64 +576,21 @@ async function runStep(step: AutomationStep, args: ExecuteArgs): Promise<string>
       // values can be populated dynamically from the triggering context.
       const value = interpolate(cfg.value, args)
 
-      // Custom fields are encoded as `custom:<custom_field_id>`; anything else
-      // is a built-in contact column.
-      if (cfg.field.startsWith('custom:')) {
-        const customFieldId = cfg.field.slice('custom:'.length)
-        if (!customFieldId) {
-          return `field ${cfg.field} not writable from automations`
-        }
-        // Defense in depth: the service-role client bypasses RLS, so confirm
-        // the field definition belongs to this account before writing.
-        const { data: field } = await db
-          .from('custom_fields')
-          .select('id')
-          .eq('id', customFieldId)
-          .eq('account_id', args.automation.account_id)
-          .maybeSingle()
-        if (!field) {
-          return `field ${cfg.field} not writable from automations`
-        }
-        // Upsert on the table's UNIQUE(contact_id, custom_field_id) so repeated
-        // runs overwrite rather than duplicate. Tenancy is enforced above and,
-        // for the contact side, by the entry-point ownership guard.
-        await db
-          .from('contact_custom_values')
-          .upsert(
-            { contact_id: args.contactId, custom_field_id: customFieldId, value },
-            { onConflict: 'contact_id,custom_field_id' },
-          )
-        return `custom field updated`
-      }
-
-      const allowed = new Set(['name', 'email', 'company'])
-      if (!allowed.has(cfg.field)) {
-        return `field ${cfg.field} not writable from automations`
-      }
-      // Defense in depth: scope the service-role write to the account so
-      // a future caller that skips the entry-point ownership guard still
-      // cannot write across tenants.
-      await db
-        .from('contacts')
-        .update({ [cfg.field]: value, updated_at: new Date().toISOString() })
-        .eq('id', args.contactId)
-        .eq('account_id', args.automation.account_id)
-      return `${cfg.field} updated`
+      // `custom:<custom_field_id>` or a built-in column; the shared writer
+      // scopes both to this account.
+      const { writable } = await writeContactField(db, {
+        accountId: args.automation.account_id,
+        contactId: args.contactId,
+        field: cfg.field,
+        value,
+      })
+      if (!writable) return `field ${cfg.field} not writable from automations`
+      return cfg.field.startsWith('custom:') ? `custom field updated` : `${cfg.field} updated`
     }
 
     case 'create_deal': {
       const cfg = step.step_config as CreateDealStepConfig
       if (!cfg.pipeline_id || !cfg.stage_id) throw new Error('create_deal needs pipeline + stage')
-      // Match the account's configured default currency rather than
-      // the static `deals.currency` DB default — keeps automation-
-      // created deals consistent with the one-currency-per-account
-      // rule (issue #218). Fall back to USD if the row is somehow
-      // missing the value (pre-021 forks).
-      const { data: acct } = await db
-        .from('accounts')
-        .select('default_currency')
-        .eq('id', args.automation.account_id)
-        .maybeSingle()
       // Title is optional in the builder — fall back to the contact's
       // name (then phone / username) so a quick "add to pipeline X"
       // automation doesn't force the author to invent a title.
@@ -646,17 +605,15 @@ async function runStep(step: AutomationStep, args: ExecuteArgs): Promise<string>
         title = c?.name || c?.phone || c?.wa_username || ''
       }
       if (!title) title = 'Lead'
-      await db.from('deals').insert({
-        // Tenancy + audit, same split as automation_logs above.
-        account_id: args.automation.account_id,
-        user_id: args.automation.user_id,
-        pipeline_id: cfg.pipeline_id,
-        stage_id: cfg.stage_id,
-        contact_id: args.contactId,
+      // The shared writer applies the account's default currency (issue #218).
+      await insertOpenDeal(db, {
+        accountId: args.automation.account_id,
+        userId: args.automation.user_id,
+        pipelineId: cfg.pipeline_id,
+        stageId: cfg.stage_id,
+        contactId: args.contactId,
         title,
         value: cfg.value ?? 0,
-        currency: acct?.default_currency ?? 'USD',
-        status: 'open',
       })
       return 'deal created'
     }
