@@ -46,7 +46,7 @@ export function AiPlayground({
   fixedAgentId,
 }: {
   onGoToSetup?: () => void;
-  /** Set by the agent editor: test this agent only, without the picker. */
+  /** Set by the agent screen: test this agent only, without the picker. */
   fixedAgentId?: string;
 }) {
   const [turns, setTurns] = useState<Turn[]>([]);
@@ -149,10 +149,7 @@ export function AiPlayground({
 
   return (
     <div
-      className={cn(
-        'flex flex-col rounded-xl border border-border bg-card',
-        fixedAgentId ? 'h-[55vh] min-h-[320px]' : 'h-[60vh] min-h-[420px]',
-      )}
+      className="flex h-[60vh] min-h-[420px] flex-col rounded-xl border border-border bg-card"
     >
       {/* Header */}
       <div className="flex items-center justify-between gap-2 border-b border-border px-4 py-3">
