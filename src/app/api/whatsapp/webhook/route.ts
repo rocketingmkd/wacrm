@@ -104,7 +104,8 @@ interface WhatsAppWebhookEntry {
         phone_number_id: string
       }
       contacts?: Array<{
-        profile: { name: string; username?: string }
+        /** Meta leaves it out on some deliveries. */
+        profile?: { name?: string; username?: string }
         /** Omitted under the same conditions as message.from — see there. */
         wa_id?: string
         /** Business-scoped user id (BSUID), mirrors message.from_user_id. */
@@ -469,18 +470,24 @@ async function processWebhook(body: { entry?: WhatsAppWebhookEntry[] }) {
         const message = value.messages[i]
         const contact = value.contacts[i] || value.contacts[0]
 
-        await processMessage(
-          message,
-          contact,
-          // Tenancy — drives every contact / conversation lookup
-          // and the engines' active-row dispatch.
-          config.account_id,
-          // Audit / sender-of-record — used as the user_id on row
-          // inserts that need it for NOT NULL FK compliance. Always
-          // the admin who saved the WhatsApp config.
-          config.user_id,
-          decryptedAccessToken
-        )
+        // We already answered 200, so Meta won't send this again: one
+        // bad message must not take the rest of the batch down with it.
+        try {
+          await processMessage(
+            message,
+            contact,
+            // Tenancy — drives every contact / conversation lookup
+            // and the engines' active-row dispatch.
+            config.account_id,
+            // Audit / sender-of-record — used as the user_id on row
+            // inserts that need it for NOT NULL FK compliance. Always
+            // the admin who saved the WhatsApp config.
+            config.user_id,
+            decryptedAccessToken
+          )
+        } catch (error) {
+          console.error('[webhook] message failed:', message.id, message.type, error)
+        }
       }
     }
   }
@@ -1202,7 +1209,7 @@ async function handleReaction(
 
 async function processMessage(
   message: WhatsAppMessage,
-  contact: { profile: { name: string; username?: string }; wa_id?: string; user_id?: string },
+  contact: { profile?: { name?: string; username?: string }; wa_id?: string; user_id?: string },
   // Tenancy. Resolved from the matched whatsapp_config row; every
   // contact / conversation / message row created downstream is
   // stamped with this so any member of the account can see it.
@@ -1222,8 +1229,9 @@ async function processMessage(
     console.error('[webhook] message has neither a phone number nor a user_id; dropping', message.id)
     return
   }
-  const contactName = contact.profile.name
-  const contactUsername = contact.profile.username ?? null
+  // '' leaves a saved name alone and creates a new contact without one.
+  const contactName = contact.profile?.name ?? ''
+  const contactUsername = contact.profile?.username ?? null
 
   // Find or create contact
   const contactOutcome = await findOrCreateContact(
