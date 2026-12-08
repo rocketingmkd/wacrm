@@ -303,7 +303,7 @@
       "fillPlaceholders": "Fill in the placeholders to render this template. Meta requires every variable to be set.",
       "pickTemplate": "Pick an approved WhatsApp template to send to this contact.",
       "noApprovedTemplates": "No approved templates",
-      "noApprovedTemplatesHint": "Approve a template in Meta WhatsApp Manager, then sync it from Settings → Templates.",
+      "noApprovedTemplatesHint": "Approve a template in Meta WhatsApp Manager, then sync it from Connection → Message templates.",
       "preview": "Preview",
       "headerValuePlaceholder": "Value for the header variable",
       "bodyValuePlaceholder": "Value for {val}",
@@ -1947,6 +1947,21 @@
       "reindex": "Reindex",
       "reindexTooltip": "Re-embed all documents (e.g. after adding an embeddings key)",
       "loading": "Loading…"
+    }
+  },
+  "Connections": {
+    "title": "Connections",
+    "description": "How your business talks to customers.",
+    "official": "Official API",
+    "unofficial": "Unofficial (QR)",
+    "connection": "Connection",
+    "templates": "Message templates",
+    "health": {
+      "ok": "connected",
+      "warning": "needs attention",
+      "down": "disconnected",
+      "off": "not in use",
+      "unknown": "checking"
     }
   }
 }

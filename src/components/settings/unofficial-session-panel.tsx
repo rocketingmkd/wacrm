@@ -2,12 +2,11 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { toast } from 'sonner';
-import { AlertTriangle, ChevronRight, Loader2, MessageSquareWarning } from 'lucide-react';
-import { cn } from '@/lib/utils';
+import { AlertTriangle, Loader2 } from 'lucide-react';
+import { unofficialHealth, type ConnectionHealth } from '@/lib/whatsapp/connection-health';
 import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 
 type Status = 'disconnected' | 'connecting' | 'connected';
 
@@ -36,15 +35,19 @@ const STATUS_LABEL: Record<Status, string> = {
  * conversation when the 24h window is closed and for groups, never for
  * broadcasts. Off by default; turning it on needs the risk notice.
  */
-export function UnofficialSessionCard({
+export function UnofficialSessionPanel({
+  active = true,
   officialConnected = true,
+  onHealthChange,
 }: {
+  /** The panel is on screen; the QR polling only runs while it is. */
+  active?: boolean;
   /** The official API is connected (the unofficial session pairs with the same number). */
   officialConnected?: boolean;
+  onHealthChange?: (health: ConnectionHealth) => void;
 } = {}) {
   const [state, setState] = useState<UnofficialState | null>(null);
   const [forbidden, setForbidden] = useState(false);
-  const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [riskChecked, setRiskChecked] = useState(false);
 
@@ -64,7 +67,7 @@ export function UnofficialSessionCard({
       fetch('/api/whatsapp/unofficial')
         .then(applyResponse)
         .catch(() => {
-          /* leave the card in its current state */
+          /* leave the panel in its current state */
         }),
     [applyResponse],
   );
@@ -74,7 +77,7 @@ export function UnofficialSessionCard({
     fetch('/api/whatsapp/unofficial')
       .then((res) => (alive ? applyResponse(res) : undefined))
       .catch(() => {
-        /* card stays hidden until the next successful load */
+        /* keeps loading until the next successful load */
       });
     return () => {
       alive = false;
@@ -82,12 +85,17 @@ export function UnofficialSessionCard({
   }, [applyResponse]);
 
   // While the QR is on screen, poll until the phone pairs.
-  const pairing = open && state?.session?.status === 'connecting';
+  const pairing = active && state?.session?.status === 'connecting';
   useEffect(() => {
     if (!pairing) return;
     const id = setInterval(() => void load(), 4000);
     return () => clearInterval(id);
   }, [pairing, load]);
+
+  const health: ConnectionHealth = forbidden ? 'off' : state ? unofficialHealth(state) : 'unknown';
+  useEffect(() => {
+    onHealthChange?.(health);
+  }, [health, onHealthChange]);
 
   const call = async (method: string, body?: unknown, okMsg?: string) => {
     setBusy(true);
@@ -111,20 +119,19 @@ export function UnofficialSessionCard({
     }
   };
 
-  if (forbidden) return null;
+  if (forbidden) {
+    return (
+      <p className="text-sm text-muted-foreground">
+        Seu perfil não tem acesso à sessão não oficial. Peça a um administrador.
+      </p>
+    );
+  }
   if (!state) {
-    return <div className="h-[74px] animate-pulse rounded-xl border border-border bg-card" />;
+    return <div className="h-40 max-w-2xl animate-pulse rounded-xl border border-border bg-card" />;
   }
 
   const session = state.session;
   const status: Status = session?.status ?? 'disconnected';
-  const summary = !state.available
-    ? 'Indisponível neste servidor'
-    : session?.enabled
-      ? `Ativa${session.phone ? ` · ${session.phone}` : ''}`
-      : session
-        ? `${STATUS_LABEL[status]} · desligada`
-        : 'Desligada';
 
   const content = (
           <div className="space-y-4 text-sm">
@@ -261,52 +268,13 @@ export function UnofficialSessionCard({
   );
 
   return (
-    <div>
-      <button
-        type="button"
-        onClick={() => setOpen(true)}
-        className="flex w-full items-center gap-3 rounded-xl border border-border bg-card p-4 text-left transition-colors hover:bg-muted/50"
-      >
-        <span
-          className={cn(
-            'flex h-10 w-10 shrink-0 items-center justify-center rounded-full',
-            session?.enabled ? 'bg-amber-500/15' : 'bg-muted',
-          )}
-        >
-          <MessageSquareWarning
-            className={cn('h-5 w-5', session?.enabled ? 'text-amber-400' : 'text-muted-foreground')}
-          />
-        </span>
-        <div className="min-w-0 flex-1">
-          <p className="text-sm font-semibold text-foreground">API Não oficial</p>
-          <p className="truncate text-xs text-muted-foreground">{summary}</p>
-        </div>
-        <span
-          className={cn(
-            'shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium',
-            session?.enabled
-              ? 'bg-emerald-500/15 text-emerald-500'
-              : 'bg-muted text-muted-foreground',
-          )}
-        >
-          {!state.available ? 'Indisponível' : session?.enabled ? 'Ativa' : 'Desligada'}
-        </span>
-        <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
-      </button>
-
-      <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="max-h-[85vh] overflow-y-auto border-border bg-popover sm:max-w-lg">
-          <DialogHeader>
-            <DialogTitle className="text-popover-foreground">API Não oficial</DialogTitle>
-          </DialogHeader>
-          {!officialConnected && (
-            <p className="rounded-lg border border-border bg-muted/40 px-3 py-2 text-sm text-muted-foreground">
-              Conecte primeiro a API Oficial. A sessão não oficial usa o mesmo número, em Coexistência.
-            </p>
-          )}
-          {content}
-        </DialogContent>
-      </Dialog>
+    <div className="max-w-2xl space-y-4">
+      {!officialConnected && (
+        <p className="rounded-lg border border-border bg-muted/40 px-3 py-2 text-sm text-muted-foreground">
+          Conecte primeiro a API Oficial. A sessão não oficial usa o mesmo número, em Coexistência.
+        </p>
+      )}
+      {content}
     </div>
   );
 }

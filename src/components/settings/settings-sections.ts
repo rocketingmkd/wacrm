@@ -55,7 +55,8 @@ export const SECTION_META: Record<SettingsSection, SectionMeta> = {
   appearance: { id: 'appearance', label: 'Appearance', icon: Palette, group: 'account' },
   // Moved to its own page (/connection); the tab only redirects old links.
   whatsapp: { id: 'whatsapp', label: 'WhatsApp', icon: PlugZap, group: 'hidden' },
-  templates: { id: 'templates', label: 'Templates', icon: FileText, group: 'workspace' },
+  // Moved to /connection (official API); the tab only redirects old links.
+  templates: { id: 'templates', label: 'Templates', icon: FileText, group: 'hidden' },
   'quick-replies': { id: 'quick-replies', label: 'Quick replies', icon: Zap, group: 'workspace' },
   fields: { id: 'fields', label: 'Fields & tags', icon: Tags, group: 'workspace' },
   deals: { id: 'deals', label: 'Deals & currency', icon: Coins, group: 'workspace' },

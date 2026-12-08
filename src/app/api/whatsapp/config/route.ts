@@ -105,7 +105,7 @@ export async function GET() {
           reason: 'token_corrupted',
           needs_reset: true,
           message:
-            'The stored access token cannot be decrypted with the current ENCRYPTION_KEY. This usually means the key changed, or it differs between environments (local vs Hostinger vs Vercel). Click "Reset Configuration" below, then re-save.',
+            'O token de acesso salvo não pode ser lido com a chave de criptografia atual (ENCRYPTION_KEY). Em geral isso acontece quando a chave do servidor mudou. Clique em "Redefinir configuração" e conecte o número novamente.',
         },
         { status: 200 }
       )

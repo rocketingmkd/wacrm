@@ -11,25 +11,15 @@ import {
   AlertTriangle,
   RotateCcw,
   Link2,
-  PlugZap,
-  ChevronRight,
 } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { useAuth } from '@/hooks/use-auth';
 import { useTranslations } from 'next-intl';
-import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Input } from '@/components/ui/input';
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog';
-import { SettingsPanelHead } from './settings-panel-head';
-import { UnofficialSessionCard } from './unofficial-session-card';
+import { officialHealth, type ConnectionHealth } from '@/lib/whatsapp/connection-health';
 import type { WhatsAppConfig as WhatsAppConfigType } from '@/types';
 
 type ConnectionStatus = 'connected' | 'disconnected' | 'unknown';
@@ -74,7 +64,12 @@ const EMBEDDED_SIGNUP_APP_ID = process.env.NEXT_PUBLIC_META_APP_ID;
 const EMBEDDED_SIGNUP_CONFIG_ID = process.env.NEXT_PUBLIC_META_CONFIG_ID;
 const EMBEDDED_SIGNUP_GRAPH_VERSION = process.env.NEXT_PUBLIC_META_GRAPH_VERSION || 'v25.0';
 
-export function WhatsAppConfig() {
+/** Official API (Meta Cloud API) connection, shown inline on /connection. */
+export function WhatsAppConfig({
+  onHealthChange,
+}: {
+  onHealthChange?: (health: ConnectionHealth) => void;
+} = {}) {
   const t = useTranslations('Settings.whatsapp');
   const supabase = createClient();
   // After multi-user, whatsapp_config is one-row-per-account, not
@@ -93,10 +88,6 @@ export function WhatsAppConfig() {
   const [resetReason, setResetReason] = useState<ResetReason>(null);
   const [statusMessage, setStatusMessage] = useState<string>('');
   const [phoneInfo, setPhoneInfo] = useState<PhoneInfo | null>(null);
-  // The summary card is always visible; the wall of alerts/diagnostics/
-  // actions below now live behind it in a popup — see the card + Dialog
-  // near the bottom of the render.
-  const [detailsOpen, setDetailsOpen] = useState(false);
   // Guards against re-hydrating the form when the load effect below
   // re-runs for reasons unrelated to actually switching accounts —
   // e.g. Supabase's onAuthStateChange fires a token refresh (new
@@ -111,6 +102,15 @@ export function WhatsAppConfig() {
   // multi-number bug that prompted this work.
   const isRegistered = Boolean(config?.registered_at);
   const lastRegistrationError = config?.last_registration_error ?? null;
+
+  const health = officialHealth({
+    loading,
+    connected: connectionStatus === 'connected',
+    registered: isRegistered,
+  });
+  useEffect(() => {
+    onHealthChange?.(health);
+  }, [health, onHealthChange]);
 
   const [pinInput, setPinInput] = useState('');
   const [registeringPin, setRegisteringPin] = useState(false);
@@ -139,8 +139,10 @@ export function WhatsAppConfig() {
   const signupFinishedRef = useRef(false);
   const signupTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const fetchConfig = useCallback(async (acctId: string) => {
-    setLoading(true);
+  // `keepScreen` reloads behind the current view: no spinner, and the
+  // registration diagnostic the user just asked for stays visible.
+  const fetchConfig = useCallback(async (acctId: string, { keepScreen = false } = {}) => {
+    if (!keepScreen) setLoading(true);
     try {
       const { data, error } = await supabase
         .from('whatsapp_config')
@@ -154,7 +156,7 @@ export function WhatsAppConfig() {
 
       setConfig(data ?? null);
       // Clear any stale probe result when reloading the row.
-      setRegistrationProbe(null);
+      if (!keepScreen) setRegistrationProbe(null);
 
       // Then verify health via the API (decrypts token + pings Meta)
       if (data) {
@@ -470,7 +472,7 @@ export function WhatsAppConfig() {
           { duration: 8000 },
         );
       }
-      if (accountId) await fetchConfig(accountId);
+      if (accountId) await fetchConfig(accountId, { keepScreen: true });
     } catch (err) {
       console.error('verify-registration failed:', err);
       toast.error('Não foi possível acessar o endpoint de verificação.');
@@ -538,24 +540,19 @@ export function WhatsAppConfig() {
 
   if (loading) {
     return (
-      <section className="animate-in fade-in-50 duration-200">
-        <SettingsPanelHead
-          title={t("title")}
-          description={t("description")}
-        />
-        <div className="flex items-center justify-center py-12">
-          <Loader2 className="size-6 animate-spin text-primary" />
-        </div>
-      </section>
+      <div className="flex items-center justify-center py-12">
+        <Loader2 className="size-6 animate-spin text-primary" />
+      </div>
     );
   }
 
   const showResetBanner = resetReason === 'token_corrupted';
   const embeddedSignupConfigured = Boolean(EMBEDDED_SIGNUP_APP_ID && EMBEDDED_SIGNUP_CONFIG_ID);
 
-  // Every connection detail (status, Coexistence sync, registration
-  // diagnostics, connect/test/reset actions). Shown in a dialog on the
-  // old Settings card and inline on the Conexão page.
+  const phoneLabel = phoneInfo?.display_phone_number || phoneInfo?.verified_name;
+
+  // Every connection detail: status, Coexistence sync, registration
+  // diagnostics and the connect/test/reset actions.
   const details = (
           <div className="space-y-6">
         {/* Corrupted-token reset banner */}
@@ -607,7 +604,7 @@ export function WhatsAppConfig() {
           </div>
           <AlertDescription className="text-muted-foreground">
             {connectionStatus === 'connected'
-              ? t('connectedDesc')
+              ? [phoneLabel, t('connectedDesc')].filter(Boolean).join(' · ')
               : statusMessage ||
                 t('notConnectedDesc')}
           </AlertDescription>
@@ -856,7 +853,7 @@ export function WhatsAppConfig() {
   );
 
   return (
-    <section className="animate-in fade-in-50 duration-200">
+    <div className="max-w-2xl">
       <Script
         src="https://connect.facebook.net/pt_BR/sdk.js"
         strategy="afterInteractive"
@@ -870,64 +867,7 @@ export function WhatsAppConfig() {
           }
         }}
       />
-      <SettingsPanelHead
-        title={t("title")}
-        description={t("description")}
-      />
-
-      {/* Two compact cards. Clicking one opens its configuration popup, so
-          the page stays clean. */}
-      <div className="grid items-start gap-3 md:grid-cols-2">
-        <button
-          type="button"
-          onClick={() => setDetailsOpen(true)}
-          className="flex w-full items-center gap-3 rounded-xl border border-border bg-card p-4 text-left transition-colors hover:bg-muted/50"
-        >
-          <span
-            className={cn(
-              'flex h-10 w-10 shrink-0 items-center justify-center rounded-full',
-              connectionStatus === 'connected' ? 'bg-emerald-500/15' : 'bg-red-500/15',
-            )}
-          >
-            <PlugZap
-              className={cn(
-                'h-5 w-5',
-                connectionStatus === 'connected' ? 'text-emerald-400' : 'text-red-400',
-              )}
-            />
-          </span>
-          <div className="min-w-0 flex-1">
-            <p className="text-sm font-semibold text-foreground">API Oficial</p>
-            <p className="truncate text-xs text-muted-foreground">
-              {connectionStatus === 'connected'
-                ? phoneInfo?.display_phone_number || phoneInfo?.verified_name || t('connectedDesc')
-                : t('notConnected')}
-            </p>
-          </div>
-          <span
-            className={cn(
-              'shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium',
-              connectionStatus === 'connected'
-                ? 'bg-emerald-500/15 text-emerald-500'
-                : 'bg-red-500/15 text-red-400',
-            )}
-          >
-            {connectionStatus === 'connected' ? 'Conectado' : 'Desconectado'}
-          </span>
-          <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
-        </button>
-
-        <UnofficialSessionCard officialConnected={connectionStatus === 'connected'} />
-      </div>
-
-      <Dialog open={detailsOpen} onOpenChange={setDetailsOpen}>
-        <DialogContent className="max-h-[85vh] overflow-y-auto border-border bg-popover sm:max-w-lg">
-          <DialogHeader>
-            <DialogTitle className="text-popover-foreground">API Oficial</DialogTitle>
-          </DialogHeader>
-          {details}
-        </DialogContent>
-      </Dialog>
-    </section>
+      {details}
+    </div>
   );
 }

@@ -12,7 +12,6 @@ import { ProfileForm } from '@/components/settings/profile-form';
 import { SecurityPanel } from '@/components/settings/security-panel';
 import { AppearancePanel } from '@/components/settings/appearance-panel';
 import { RedirectToConnection } from '@/components/settings/redirect-to-connection';
-import { TemplateManager } from '@/components/settings/template-manager';
 import { QuickRepliesManager } from '@/components/settings/quick-replies-manager';
 import { FieldsAndTagsPanel } from '@/components/settings/fields-and-tags-panel';
 import { DealsSettings } from '@/components/settings/deals-settings';
@@ -76,7 +75,8 @@ function SettingsPageInner() {
     appearance: <AppearancePanel />,
     // The WhatsApp connection lives at /connection now; old links land here.
     whatsapp: <RedirectToConnection />,
-    templates: <TemplateManager />,
+    // Templates are a sub-tab of the official connection.
+    templates: <RedirectToConnection href="/connection?sub=modelos" />,
     'quick-replies': <QuickRepliesManager />,
     fields: <FieldsAndTagsPanel />,
     deals: <DealsSettings />,
